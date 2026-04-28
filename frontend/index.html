@@ -1,0 +1,16 @@
+<!DOCTYPE html><html lang="pt-br"><body>
+<h1>Projetos ONG</h1>
+<input id='nome' placeholder='Nome'>
+<input id='descricao' placeholder='Descrição'>
+<input id='status' placeholder='Status'>
+<button onclick='add()'>Cadastrar</button>
+<ul id='lista'></ul>
+<script>
+const api='http://localhost:5000/projetos';
+function load(){fetch(api).then(r=>r.json()).then(d=>{
+lista.innerHTML='';d.forEach(p=>lista.innerHTML+=`<li>${p.nome} (${p.status}) <button onclick=del('${p.id}')>X</button></li>`);
+})}
+function add(){fetch(api,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({nome:nome.value,descricao:descricao.value,status:status.value})}).then(load)}
+function del(id){fetch(api+'/'+id,{method:'DELETE'}).then(load)}
+load();
+</script></body></html>
