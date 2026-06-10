@@ -1,16 +1,528 @@
-<!DOCTYPE html><html lang="pt-br"><body>
-<h1>Projetos ONG</h1>
-<input id='nome' placeholder='Nome'>
-<input id='descricao' placeholder='Descrição'>
-<input id='status' placeholder='Status'>
-<button onclick='add()'>Cadastrar</button>
-<ul id='lista'></ul>
-<script>
-const api='http://localhost:5000/projetos';
-function load(){fetch(api).then(r=>r.json()).then(d=>{
-lista.innerHTML='';d.forEach(p=>lista.innerHTML+=`<li>${p.nome} (${p.status}) <button onclick=del('${p.id}')>X</button></li>`);
-})}
-function add(){fetch(api,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({nome:nome.value,descricao:descricao.value,status:status.value})}).then(load)}
-function del(id){fetch(api+'/'+id,{method:'DELETE'}).then(load)}
-load();
-</script></body></html>
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+  <meta charset="UTF-8">
+  <title>Projetos para Comunidades Carentes</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <svg style="display:none" aria-hidden="true">
+    <symbol id="icon-eye" viewBox="0 0 24 24">
+      <path fill="currentColor" d="M12 5c-7 0-11 6-11 7s4 7 11 7 11-6 11-7-4-7-11-7zm0 12a5 5 0 1 1 0-10 5 5 0 0 1 0 10z"/>
+      <circle cx="12" cy="12" r="2.5" fill="currentColor"/>
+    </symbol>
+    <symbol id="icon-edit" viewBox="0 0 24 24">
+      <path fill="currentColor" d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1.003 1.003 0 0 0 0-1.42l-2.34-2.34a1.003 1.003 0 0 0-1.42 0l-1.83 1.83 3.75 3.75 1.84-1.82z"/>
+    </symbol>
+    <symbol id="icon-trash" viewBox="0 0 24 24">
+      <path fill="currentColor" d="M6 19a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/>
+    </symbol>
+  </svg>
+  <header>
+    <div class="brand"><div class="logo">❤</div><h1 style="color:white; margin:0">Projetos ONGs</h1></div>
+    <nav>
+      <a href="#" onclick="showHome()">Home</a>
+      <a href="#" onclick="showManage()" style="margin-left:12px">Projetos</a>
+    </nav>
+  </header>
+  <main>
+    <section id="manage" style="display:none">
+      <h2 id="form-title">Cadastrar Novo Projeto</h2>
+      <p class="section-note">Selecione o tema do projeto e preencha os dados de impacto social.</p>
+      <select id="tema">
+        <option value="">Selecione o tema do projeto</option>
+        <option value="Comunidades Carentes">Comunidades Carentes</option>
+        <option value="Distribuição Alimentícia">Distribuição Alimentícia</option>
+        <option value="Educação Comunitária">Educação Comunitária</option>
+        <option value="Saúde Comunitária">Saúde Comunitária</option>
+      </select>
+      <input id="nome" placeholder="Nome do projeto">
+      <textarea id="descricao" placeholder="Descrição do projeto" rows="4"></textarea>
+      <input id="parceiros" placeholder="Parceiros envolvidos">
+      <input id="beneficiarios" type="number" min="1" placeholder="Número de beneficiários">
+      <div id="agenda-fields" style="display:flex; gap:8px; margin-top:8px;">
+        <input id="data_inicio" type="date" placeholder="Data de início">
+        <input id="data_fim" type="date" placeholder="Data de fim">
+        <input id="horario_inicio" type="time" placeholder="Horário de início">
+        <input id="horario_fim" type="time" placeholder="Horário de fim">
+      </div>
+      <div id="localizacao-fields" style="display:flex; flex-direction:column; gap:8px; margin-top:8px;">
+        <input id="estado" placeholder="Estado">
+        <input id="endereco" placeholder="Endereço">
+        <input id="numero" placeholder="Número">
+        <input id="complemento" placeholder="Complemento (opcional)">
+        <input id="cep" placeholder="CEP">
+      </div>
+      <!-- status definido automaticamente com base nos campos de agenda -->
+      <div style="display:flex; gap:8px; margin-top:10px">
+        <button id="submit-btn" class="primary" onclick="saveProject()">Cadastrar</button>
+        <button id="cancel-btn" class="secondary" onclick="cancelManage()" style="display:none">Cancelar edição</button>
+        <button onclick="showHome()" class="secondary">Voltar</button>
+      </div>
+
+      <hr style="margin:16px 0">
+      <h3>Projetos (Gerenciar)</h3>
+      <ul id="manage-list" style="margin-top:10px"></ul>
+    </section>
+
+    <section id="home-list">
+      <h2>Lista de Projetos</h2>
+
+      <div style="margin:12px 0; display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+        <input id="search" placeholder="Pesquisar por nome, descrição ou tema" style="flex:1 1 240px" oninput="renderHomeList()">
+        <select id="filter-status" onchange="renderHomeList()">
+          <option value="">Todos os status</option>
+        </select>
+        <select id="filter-theme" onchange="renderHomeList()">
+          <option value="">Todos os temas</option>
+        </select>
+        <select id="sort" onchange="renderHomeList()">
+          <option value="nome-asc">Nome A→Z</option>
+          <option value="nome-desc">Nome Z→A</option>
+          <option value="status-asc">Status A→Z</option>
+          <option value="status-desc">Status Z→A</option>
+          <option value="beneficiarios-desc">Maior beneficiários</option>
+          <option value="beneficiarios-asc">Menor beneficiários</option>
+        </select>
+      </div>
+
+      <ul id="lista"></ul>
+    </section>
+
+    <section id="home-details" style="display:none">
+      <h2>Detalhes do Projeto</h2>
+      <div id="detalhes">Carregando...</div>
+      <button class="secondary" onclick="showHome()" style="margin-top:12px">← Voltar</button>
+    </section>
+    <section id="indicators" style="display:none">
+      <h2>Indicadores</h2>
+      <div id="charts"></div>
+    </section>
+  </main>
+
+  <script>
+    const api = 'http://localhost:5000/projetos';
+    let selectedId = null;
+    let allProjects = [];
+    let isSaving = false;
+
+    async function load() {
+      const res = await fetch(api);
+      allProjects = await res.json();
+      await checkScheduledProjects();
+      populateFilterOptions();
+      renderHomeList();
+      renderManageList();
+      renderCharts();
+    }
+
+    function populateFilterOptions() {
+      const statusSel = document.getElementById('filter-status');
+      const themeSel = document.getElementById('filter-theme');
+      const statuses = Array.from(new Set(allProjects.map(p => p.status).filter(Boolean))).sort();
+      const themes = Array.from(new Set(allProjects.map(p => p.tema).filter(Boolean))).sort();
+
+      while (statusSel.options.length > 1) statusSel.remove(1);
+      while (themeSel.options.length > 1) themeSel.remove(1);
+
+      statuses.forEach(s => {
+        const opt = document.createElement('option');
+        opt.value = s;
+        opt.textContent = s;
+        statusSel.appendChild(opt);
+      });
+      themes.forEach(t => {
+        const opt = document.createElement('option');
+        opt.value = t;
+        opt.textContent = t;
+        themeSel.appendChild(opt);
+      });
+    }
+
+    function renderHomeList() {
+      const lista = document.getElementById('lista');
+      const search = document.getElementById('search').value.trim().toLowerCase();
+      const filterStatus = document.getElementById('filter-status').value;
+      const sort = document.getElementById('sort').value;
+
+      let projetos = allProjects.slice();
+
+      const filterTheme = document.getElementById('filter-theme').value;
+      if (filterStatus) projetos = projetos.filter(p => p.status === filterStatus);
+      if (filterTheme) projetos = projetos.filter(p => p.tema === filterTheme);
+      if (search) projetos = projetos.filter(p => (p.nome || '').toLowerCase().includes(search) || (p.descricao || '').toLowerCase().includes(search) || (p.tema || '').toLowerCase().includes(search));
+
+      if (sort === 'nome-asc') projetos.sort((a,b) => (a.nome||'').localeCompare(b.nome||''));
+      if (sort === 'nome-desc') projetos.sort((a,b) => (b.nome||'').localeCompare(a.nome||''));
+      if (sort === 'status-asc') projetos.sort((a,b) => (a.status||'').localeCompare(b.status||''));
+      if (sort === 'status-desc') projetos.sort((a,b) => (b.status||'').localeCompare(a.status||''));
+      if (sort === 'beneficiarios-desc') projetos.sort((a,b) => (b.beneficiarios || 0) - (a.beneficiarios || 0));
+      if (sort === 'beneficiarios-asc') projetos.sort((a,b) => (a.beneficiarios || 0) - (b.beneficiarios || 0));
+
+      lista.innerHTML = '';
+      if (projetos.length === 0) {
+        const empty = document.createElement('li');
+        empty.textContent = 'Nenhum projeto encontrado.';
+        lista.appendChild(empty);
+        return;
+      }
+
+      projetos.forEach(projeto => {
+        const item = document.createElement('li');
+        item.innerHTML = `
+          <div class="left"><strong>${projeto.nome}</strong><div style="color:var(--muted); font-size:13px">${projeto.descricao.slice(0,80)}${projeto.descricao.length>80?'...':''}</div></div>
+          <div style="display:flex; gap:8px; align-items:center">
+            <span class="badge ${projeto.status.toLowerCase().includes('and')? 'blue' : projeto.status.toLowerCase().includes('concl')? 'gray':'green'}">${projeto.status}</span>
+            <button class="icon-btn btn-view" onclick="showDetails('${projeto.id}')"><svg width="16" height="16" viewBox="0 0 24 24"><use href="#icon-eye"></use></svg></button>
+          </div>
+        `;
+        lista.appendChild(item);
+      });
+    }
+
+    function renderManageList() {
+      const lista = document.getElementById('manage-list');
+      lista.innerHTML = '';
+      if (!allProjects || allProjects.length === 0) {
+        const empty = document.createElement('li'); empty.textContent = 'Nenhum projeto cadastrado.'; lista.appendChild(empty); return;
+      }
+      allProjects.forEach(p => {
+        const item = document.createElement('li');
+        const status = p.status ? p.status.toString().trim().toLowerCase() : '';
+        const hasAgenda = p.data_inicio || p.data_fim || p.horario_inicio || p.horario_fim;
+        const agendaInfo = hasAgenda
+          ? `<div style="color:var(--muted); font-size:12px; margin-top:6px">Data início: ${p.data_inicio || '—'} ${p.horario_inicio || ''}<br>Data fim: ${p.data_fim || '—'} ${p.horario_fim || ''}</div>`
+          : '';
+        const summaryInfo = `<div style="color:var(--muted); font-size:12px; margin-top:6px">${p.beneficiarios || 0} beneficiários · ${p.parceiros || 'Sem parceiros'}</div>`;
+        item.innerHTML = `
+          <div style="flex:1"><strong>${p.nome}</strong><div style="color:var(--muted); font-size:13px">${p.descricao.slice(0,80)}${p.descricao.length>80?'...':''}</div>${summaryInfo}${agendaInfo}</div>
+          <div style="display:flex; gap:8px; align-items:center">
+            <span class="badge ${status.includes('and')? 'blue' : status.includes('concl')? 'gray':'green'}">${p.status}</span>
+            <button class="icon-btn btn-edit" onclick="editProject('${p.id}')"><svg width="14" height="14" viewBox="0 0 24 24"><use href="#icon-edit"></use></svg></button>
+            <button class="icon-btn btn-delete" onclick="delProject('${p.id}')"><svg width="14" height="14" viewBox="0 0 24 24"><use href="#icon-trash"></use></svg></button>
+          </div>`;
+        lista.appendChild(item);
+      });
+    }
+
+    async function saveProject() {
+      if (isSaving) return;
+      const nome = document.getElementById('nome').value.trim();
+      const descricao = document.getElementById('descricao').value.trim();
+      const tema = document.getElementById('tema').value.trim();
+      const parceiros = document.getElementById('parceiros').value.trim();
+      const beneficiarios = document.getElementById('beneficiarios').value.trim();
+      const data_inicio = document.getElementById('data_inicio').value;
+      const data_fim = document.getElementById('data_fim').value;
+      const horario_inicio = document.getElementById('horario_inicio').value;
+      const horario_fim = document.getElementById('horario_fim').value;
+      const estado = document.getElementById('estado').value.trim();
+      const endereco = document.getElementById('endereco').value.trim();
+      const numero = document.getElementById('numero').value.trim();
+      const complemento = document.getElementById('complemento').value.trim();
+      const cep = document.getElementById('cep').value.trim();
+
+      if (!tema || !nome || !descricao || !parceiros || !beneficiarios) {
+        alert('Preencha tema, nome, descrição, parceiros e beneficiários.');
+        return;
+      }
+
+      const beneficiariosNum = parseInt(beneficiarios, 10);
+      if (isNaN(beneficiariosNum) || beneficiariosNum <= 0) {
+        alert('Informe um número válido de beneficiários.');
+        return;
+      }
+
+      // Se usuário informou agenda, valide os campos de agenda
+      const hasAgenda = data_inicio && data_fim && horario_inicio && horario_fim;
+      if ((data_inicio || data_fim || horario_inicio || horario_fim) && !hasAgenda) {
+        alert('Preencha todos os campos de agenda (data início/fim e horário início/fim) ou deixe todos em branco.');
+        return;
+      }
+      if (hasAgenda && data_inicio === data_fim && horario_inicio >= horario_fim) {
+        alert('O horário de término deve ser maior que o horário de início no mesmo dia.');
+        return;
+      }
+
+      // Determina status automaticamente a partir da agenda
+      let statusComputed = 'Em andamento';
+      if (hasAgenda) {
+        const now = new Date();
+        const start = new Date(`${data_inicio}T${horario_inicio}`);
+        const end = new Date(`${data_fim}T${horario_fim}`);
+        if (now >= end) statusComputed = 'Concluído';
+        else if (now >= start) statusComputed = 'Em andamento';
+        else statusComputed = 'Agendado';
+      }
+
+      const projectBody = {
+        tema,
+        nome,
+        descricao,
+        parceiros,
+        beneficiarios: beneficiariosNum,
+        status: statusComputed,
+        data_inicio,
+        data_fim,
+        horario_inicio,
+        horario_fim,
+        estado,
+        endereco,
+        numero,
+        complemento,
+        cep
+      };
+      const body = JSON.stringify(projectBody);
+      const options = {
+        method: selectedId ? 'PUT' : 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body
+      };
+
+      const url = selectedId ? `${api}/${selectedId}` : api;
+      setSaving(true);
+      try {
+        const res = await fetch(url, options);
+        if (!res.ok) {
+          const erro = await res.json().catch(() => null);
+          alert(erro?.erro || 'Erro ao salvar projeto');
+          return;
+        }
+        await load();
+        resetForm();
+        showHome();
+      } finally {
+        setSaving(false);
+      }
+    }
+
+    function setSaving(value) {
+      isSaving = value;
+      const button = document.getElementById('submit-btn');
+      if (button) {
+        button.disabled = value;
+        button.style.opacity = value ? '0.6' : '';
+        button.innerText = value ? 'Salvando...' : (selectedId ? 'Atualizar' : 'Cadastrar');
+      }
+    }
+
+    async function showDetails(id) {
+      const res = await fetch(`${api}/${id}`);
+      if (!res.ok) {
+        document.getElementById('detalhes').textContent = 'Projeto não encontrado.';
+        showDetailsPage();
+        return;
+      }
+      const projeto = await res.json();
+      const hasAgenda = projeto.data_inicio || projeto.data_fim || projeto.horario_inicio || projeto.horario_fim;
+      const agendaInfo = hasAgenda ? `<div class="details-line"><strong>Data início:</strong> ${projeto.data_inicio || '—'}</div><div class="details-line"><strong>Data fim:</strong> ${projeto.data_fim || '—'}</div><div class="details-line"><strong>Horário início:</strong> ${projeto.horario_inicio || '—'}</div><div class="details-line"><strong>Horário fim:</strong> ${projeto.horario_fim || '—'}</div>` : '';
+      const localInfo = (projeto.estado || projeto.endereco || projeto.numero || projeto.complemento || projeto.cep) ? `
+        <div class="details-line"><strong>Estado:</strong> ${projeto.estado || '—'}</div>
+        <div class="details-line"><strong>Endereço:</strong> ${projeto.endereco || '—'}</div>
+        <div class="details-line"><strong>Número:</strong> ${projeto.numero || '—'}</div>
+        <div class="details-line"><strong>Complemento:</strong> ${projeto.complemento || '—'}</div>
+        <div class="details-line"><strong>CEP:</strong> ${projeto.cep || '—'}</div>
+      ` : '';
+      document.getElementById('detalhes').innerHTML = `
+        <div class="details-line"><strong>Nome:</strong> ${projeto.nome}</div>
+        <div class="details-line"><strong>Evento:</strong> ${projeto.tema || '—'}</div>
+        <div class="details-line"><strong>Status:</strong> ${projeto.status}</div>
+        <div class="details-line"><strong>Parceiros:</strong> ${projeto.parceiros || '—'}</div>
+        <div class="details-line"><strong>Beneficiários:</strong> ${projeto.beneficiarios || 0}</div>
+        ${agendaInfo}
+        ${localInfo}
+        <div class="details-line"><strong>Descrição:</strong> ${projeto.descricao}</div>
+      `;
+      showDetailsPage();
+    }
+
+    function showDetailsPage() {
+      document.getElementById('manage').style.display = 'none';
+      document.getElementById('home-list').style.display = 'none';
+      document.getElementById('home-details').style.display = 'block';
+      document.getElementById('indicators').style.display = 'none';
+    }
+
+    async function editProject(id) {
+      const res = await fetch(`${api}/${id}`);
+      if (!res.ok) {
+        alert('Não foi possível carregar o projeto.');
+        return;
+      }
+      const projeto = await res.json();
+      selectedId = id;
+      // abrir view de gerenciamento sem limpar o formulário, preservando selectedId para o PUT
+      showManage(false);
+      document.getElementById('form-title').innerText = 'Editar Projeto';
+      document.getElementById('tema').value = projeto.tema || '';
+      document.getElementById('nome').value = projeto.nome;
+      document.getElementById('descricao').value = projeto.descricao;
+      document.getElementById('parceiros').value = projeto.parceiros || '';
+      document.getElementById('beneficiarios').value = projeto.beneficiarios || '';
+      document.getElementById('data_inicio').value = projeto.data_inicio || '';
+      document.getElementById('data_fim').value = projeto.data_fim || '';
+      document.getElementById('horario_inicio').value = projeto.horario_inicio || '';
+      document.getElementById('horario_fim').value = projeto.horario_fim || '';
+      // preencher campos de localização
+      document.getElementById('estado').value = projeto.estado || '';
+      document.getElementById('endereco').value = projeto.endereco || '';
+      document.getElementById('numero').value = projeto.numero || '';
+      document.getElementById('complemento').value = projeto.complemento || '';
+      document.getElementById('cep').value = projeto.cep || '';
+      document.getElementById('submit-btn').innerText = 'Atualizar';
+      document.getElementById('cancel-btn').style.display = 'inline-block';
+    }
+
+    async function delProject(id) {
+      if (!confirm('Deseja realmente excluir este projeto?')) return;
+      await fetch(`${api}/${id}`, { method: 'DELETE' });
+      // recarregar e ir para home para ver alteração
+      await load();
+      resetForm();
+      showHome();
+    }
+
+    function resetForm() {
+      selectedId = null;
+      document.getElementById('form-title').innerText = 'Cadastrar Novo Projeto';
+      document.getElementById('tema').value = '';
+      document.getElementById('nome').value = '';
+      document.getElementById('descricao').value = '';
+      document.getElementById('parceiros').value = '';
+      document.getElementById('beneficiarios').value = '';
+      document.getElementById('data_inicio').value = '';
+      document.getElementById('data_fim').value = '';
+      document.getElementById('horario_inicio').value = '';
+      document.getElementById('horario_fim').value = '';
+      document.getElementById('estado').value = '';
+      document.getElementById('endereco').value = '';
+      document.getElementById('numero').value = '';
+      document.getElementById('complemento').value = '';
+      document.getElementById('cep').value = '';
+      document.getElementById('submit-btn').innerText = 'Cadastrar';
+      document.getElementById('cancel-btn').style.display = 'none';
+      document.getElementById('detalhes').textContent = 'Selecione um projeto para ver os detalhes.';
+      // status é calculado automaticamente ao salvar
+    }
+
+    function renderCharts() {
+      const charts = document.getElementById('charts');
+      if (!allProjects || allProjects.length === 0) {
+        charts.innerHTML = '<div>Nenhuma estatística disponível. Cadastre um projeto para gerar as métricas.</div>';
+        return;
+      }
+
+      const totalBeneficiarios = allProjects.reduce((sum, p) => sum + (Number(p.beneficiarios) || 0), 0);
+      const totalProjetos = allProjects.length;
+      const themes = allProjects.reduce((map, p) => {
+        const theme = p.tema || 'Não informado';
+        map[theme] = (map[theme] || 0) + 1;
+        return map;
+      }, {});
+      const statusCounts = allProjects.reduce((map, p) => {
+        const status = p.status || 'Outro';
+        map[status] = (map[status] || 0) + 1;
+        return map;
+      }, {});
+
+      const maxThemeCount = Math.max(...Object.values(themes));
+      const statusRows = Object.entries(statusCounts).map(([status, count]) => `
+        <div class="bar-row"><span>${status}</span><div class="bar"><div style="width:${Math.round((count / totalProjetos) * 100)}%"></div></div><strong>${count}</strong></div>
+      `).join('');
+      const themeRows = Object.entries(themes).map(([theme, count]) => `
+        <div class="bar-row"><span>${theme}</span><div class="bar"><div style="width:${Math.round((count / maxThemeCount) * 100)}%"></div></div><strong>${count}</strong></div>
+      `).join('');
+
+      charts.innerHTML = `
+        <div class="stats-grid">
+          <div class="stat-card"><strong>Total de projetos</strong><span>${totalProjetos}</span></div>
+          <div class="stat-card"><strong>Total de beneficiários</strong><span>${totalBeneficiarios}</span></div>
+          <div class="stat-card"><strong>Temas cadastrados</strong><span>${Object.keys(themes).length}</span></div>
+        </div>
+        <div class="chart-card">
+          <h3>Projetos por tema</h3>
+          ${themeRows}
+        </div>
+        <div class="chart-card">
+          <h3>Projetos por status</h3>
+          ${statusRows}
+        </div>
+      `;
+    }
+
+    function cancelManage(){
+      resetForm();
+      showHome();
+    }
+
+    // agenda visível por padrão apenas quando campos preenchidos; não depende de um select de status
+
+    function showManage(clearForm = true){
+      document.getElementById('manage').style.display = 'block';
+      document.getElementById('home-list').style.display = 'none';
+      document.getElementById('home-details').style.display = 'none';
+      document.getElementById('indicators').style.display = 'none';
+      if (clearForm) {
+        resetForm();
+      }
+      renderManageList();
+    }
+
+    function showHome(){
+      document.getElementById('manage').style.display = 'none';
+      document.getElementById('home-list').style.display = 'block';
+      document.getElementById('home-details').style.display = 'none';
+      document.getElementById('indicators').style.display = 'block';
+      renderHomeList();
+    }
+
+    async function checkScheduledProjects() {
+      const now = new Date();
+      for (const projeto of allProjects) {
+        if ((projeto.status === 'Agendado' || projeto.status === 'Em andamento') && projeto.data_inicio && projeto.data_fim && projeto.horario_inicio && projeto.horario_fim) {
+          const dataHoraInicio = new Date(`${projeto.data_inicio}T${projeto.horario_inicio}`);
+          const dataHoraFim = new Date(`${projeto.data_fim}T${projeto.horario_fim}`);
+          if (now >= dataHoraFim && projeto.status !== 'Concluído') {
+            try {
+              await fetch(`${api}/${projeto.id}`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ status: 'Concluído' })
+              });
+              projeto.status = 'Concluído';
+            } catch (e) {
+              console.error('Erro ao atualizar status:', e);
+            }
+          } else if (now >= dataHoraInicio && now < dataHoraFim && projeto.status !== 'Em andamento') {
+            try {
+              await fetch(`${api}/${projeto.id}`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ status: 'Em andamento' })
+              });
+              projeto.status = 'Em andamento';
+            } catch (e) {
+              console.error('Erro ao atualizar status:', e);
+            }
+          }
+        }
+      }
+    }
+
+    load();
+    showHome();
+    // Verifica status de projetos agendados a cada 30 segundos
+    setInterval(() => {
+      checkScheduledProjects().then(() => {
+        if (document.getElementById('manage').style.display !== 'none') {
+          renderManageList();
+        }
+        if (document.getElementById('home-list').style.display !== 'none') {
+          renderHomeList();
+        }
+      });
+    }, 30000);
+  </script>
+</body>
+</html>
