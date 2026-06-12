@@ -1,4 +1,4 @@
-from flask import Flask, request, jsonify
+from flask import Flask, request, jsonify, send_from_directory
 from flask_cors import CORS
 from pymongo import MongoClient
 from bson.objectid import ObjectId
@@ -6,6 +6,8 @@ import os
 
 app = Flask(__name__)
 CORS(app)
+
+frontend_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'frontend')
 
 mongo_uri = os.getenv('MONGO_URI', 'mongodb://mongo:27017')
 client = MongoClient(mongo_uri)
@@ -193,6 +195,16 @@ def deletar(id):
         return jsonify({'erro': 'Projeto não encontrado'}), 404
 
     return jsonify({'msg': 'removido'})
+
+
+@app.route('/')
+def index():
+    return send_from_directory(frontend_dir, 'index.html')
+
+
+@app.route('/<path:filename>')
+def frontend_files(filename):
+    return send_from_directory(frontend_dir, filename)
 
 
 if __name__ == '__main__':
